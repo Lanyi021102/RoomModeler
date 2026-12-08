@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "bundle-viewer": "esbuild web/viewer.js --bundle --format=iife --global-name=RoomViewer --minify --legal-comments=inline"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

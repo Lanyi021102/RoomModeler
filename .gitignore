@@ -1,0 +1,5 @@
+.DS_Store
+/outputs/
+/IMG_*
+.env
+.env.*

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src blob:">
+  <title>照片建模</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="viewer.bundle.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="library.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><strong>照片建模</strong></div>
+    <div class="top-actions"><button type="button" id="open-library" aria-haspopup="dialog">模型库</button><button type="button" id="settings">设置</button></div>
+  </header>
+  <nav id="stages" class="stages" aria-label="任务进度" hidden>
+    <div data-stage="photos" class="active"><span></span>照片</div>
+    <div data-stage="model"><span></span>初模</div>
+    <div data-stage="quality"><span></span>自检</div>
+    <div data-stage="materials"><span></span>材质</div>
+    <div data-stage="godot"><span></span>导入 Godot</div>
+  </nav>
+  <main>
+    <aside id="sidebar" class="sidebar" aria-label="照片与构件" hidden>
+      <section id="groups" hidden>
+        <div class="section-head"><h2>构件</h2><span class="muted" id="count"></span></div>
+        <div id="group-list"></div>
+      </section>
+      <section id="photo-panel" hidden>
+        <div class="section-head"><h2>照片</h2><button class="quiet" id="reset">新任务</button></div>
+        <button class="dropzone" id="pick" type="button">添加照片</button>
+        <div id="photos" class="photos"></div>
+      </section>
+      <section id="quality" hidden>
+        <details>
+          <summary>自检记录</summary>
+          <p class="muted" id="quality-status"></p>
+          <ul id="quality-log"></ul>
+        </details>
+      </section>
+    </aside>
+    <section class="workspace">
+      <div class="workspace-head">
+        <div class="workspace-title"><h1 id="title">场景预览</h1>
+          <details id="scale-info" hidden><summary>尺度估算</summary><p id="caption"></p></details>
+        </div>
+        <div class="workspace-tools">
+          <div class="precision-control"><span>精细度</span>
+            <div class="segmented" id="precision" role="group" aria-label="建模精细度">
+              <button type="button" data-precision="light" aria-pressed="false" title="主要构件，本地自检">轻量</button>
+              <button type="button" data-precision="standard" aria-pressed="true" title="墙窗与主要家具，对照原照复核">标准</button>
+              <button type="button" data-precision="fine" aria-pressed="false" title="更多细节，关键遮挡处可补拍">精细</button>
+            </div>
+          </div>
+          <div id="views" class="segmented views" role="group" aria-label="预览阶段" hidden>
+            <button data-view="source" type="button" disabled>原图</button>
+            <button data-view="whitebox" type="button" disabled>白模</button>
+            <button data-view="base" type="button" disabled>初模</button>
+            <button data-view="refined" type="button" disabled>细化</button>
+          </div>
+        </div>
+      </div>
+      <div class="canvas" id="canvas">
+        <button id="empty" class="empty" type="button" title="点击选择或将照片拖到这里">
+          <span class="sheets" aria-hidden="true"><i class="sheet bottom"></i><i class="sheet middle"></i><i class="sheet plan"><i></i><b></b></i></span>
+          <strong><span aria-hidden="true">＋</span> 添加照片</strong><small>HEIC、JPG、PNG</small>
+        </button>
+        <div id="picture" class="picture" hidden><img id="preview" alt="场景画面"><div id="marks" aria-hidden="true"></div></div>
+        <section id="model" class="model" aria-label="三维模型预览" hidden>
+          <div id="viewport" class="viewport"></div>
+          <p id="viewer-message" class="viewer-message" role="status"></p>
+        </section>
+        <div id="render-result" class="render-result" hidden>
+          <img id="render-image" alt="Blender 场景渲染">
+          <p id="render-message" class="viewer-message" role="status" hidden></p>
+        </div>
+        <div id="model-toolbar" class="model-toolbar" hidden>
+          <div class="segmented" role="group" aria-label="渲染方式">
+            <button type="button" id="show-live" aria-pressed="true">实时轴测</button>
+            <button type="button" id="show-render" aria-pressed="false">Blender 轴测</button>
+          </div>
+          <div id="live-tools"><button type="button" id="toggle-walls" aria-pressed="false" hidden>显示侧墙</button><button type="button" id="toggle-ceiling" aria-pressed="false" hidden>显示天花</button><button type="button" id="reset-camera" hidden>重置视角</button></div>
+        </div>
+      </div>
+      <div id="review" class="notice review" hidden>
+        <div><strong>需要补拍</strong><p id="review-reason"></p><p id="review-shot"></p></div>
+        <div class="review-actions"><button type="button" id="review-next" hidden>下一处</button><button type="button" id="supplement">添加补拍照片</button><button type="button" id="estimate">按估算继续</button></div>
+      </div>
+      <footer id="actions" class="actions">
+        <div class="task-status"><span id="activity" class="spinner" aria-hidden="true" hidden></span><span id="status" role="status"></span></div>
+        <div class="action-buttons">
+          <button id="cancel" type="button" hidden>停止任务</button>
+          <button id="open-result" type="button" hidden>打开结果文件夹</button>
+          <button id="refine" type="button" hidden>优化材质</button>
+          <button id="import" type="button" hidden>导入 Godot</button>
+          <button id="export" type="button" class="primary" hidden>导出模型</button>
+          <button id="generate" type="button" class="primary" disabled>生成初模</button>
+        </div>
+      </footer>
+    </section>
+    <aside id="inspector" class="inspector" aria-label="构件详情" hidden>
+      <div class="section-head inspector-head"><h2>构件详情</h2><button type="button" class="quiet" id="clear-selection" hidden>取消选择</button></div>
+      <section id="selection" hidden>
+        <h3 id="selection-name"></h3>
+        <p id="selection-category" class="muted"></p>
+        <div class="inspection-preview"><div id="part-viewport"></div><p id="part-message" class="muted" role="status"></p></div>
+        <dl id="selection-facts" hidden>
+          <dt>模型尺寸（宽 × 深 × 高）</dt><dd id="selection-size"></dd>
+          <dt>材质</dt><dd id="selection-materials"></dd>
+          <dt>网格</dt><dd id="selection-count"></dd>
+        </dl>
+      </section>
+    </aside>
+  </main>
+  <dialog id="library" aria-labelledby="library-title">
+    <div class="library-head">
+      <div><h2 id="library-title">模型库</h2><span id="library-count" class="muted" aria-live="polite"></span></div>
+      <button type="button" id="close-library" class="quiet" aria-label="关闭模型库">关闭</button>
+    </div>
+    <div class="library-tools" id="library-tools" hidden>
+      <label class="library-search"><span aria-hidden="true"></span><input type="search" id="library-query" placeholder="搜索模型名称" aria-label="搜索模型名称"></label>
+      <div class="segmented" role="group" aria-label="模型版本">
+        <button type="button" data-library-filter="all" aria-pressed="true">全部</button>
+        <button type="button" data-library-filter="base" aria-pressed="false">仅初模</button>
+        <button type="button" data-library-filter="refined" aria-pressed="false">已细化</button>
+      </div>
+    </div>
+    <div id="library-scroll">
+      <p id="library-message" role="status"></p>
+      <div id="library-grid"></div>
+    </div>
+    <div id="library-notice" hidden>
+      <span id="library-notice-text" role="status"></span>
+      <button type="button" id="library-keep" hidden>取消</button>
+      <button type="button" id="library-proceed" class="primary" hidden>打开模型</button>
+      <button type="button" id="library-reload" hidden>刷新</button>
+    </div>
+  </dialog>
+  <template id="library-card-template">
+    <button type="button" class="library-card">
+      <span class="library-cover"><span class="cover-placeholder">暂无渲染图</span><img alt="" hidden></span>
+      <span class="library-info"><strong></strong><span class="library-meta"><time></time><span class="library-version"></span></span></span>
+    </button>
+  </template>
+  <dialog id="preferences" aria-labelledby="settings-title">
+    <div class="dialog-head"><h2 id="settings-title">设置</h2><button type="button" class="quiet" id="close-settings" aria-label="关闭设置">关闭</button></div>
+    <div id="codex-settings">
+      <div class="setting-row first-setting"><div><strong>Codex</strong><small id="codex-login-status" role="status">正在检查登录状态…</small></div><button id="codex-login" type="button">登录 ChatGPT</button></div>
+    </div>
+    <p class="muted model-settings-note">Codex 会接收任务照片。标准和精细模式还会发送初模渲染图。</p>
+    <div class="setting-row"><div><strong>Blender</strong><small id="blender-path"></small></div><button id="pick-blender" type="button">选择应用</button></div>
+    <div class="setting-row"><div><strong>Godot</strong><small id="godot-path"></small></div><button id="pick-godot" type="button">选择应用</button></div>
+    <div class="setting-row"><div><strong>Godot 项目</strong><small id="project-path"></small></div><button id="pick-project" type="button">选择目录</button></div>
+    <p class="dialog-error" id="dialog-error" hidden></p>
+  </dialog>
+</body>
+</html>
