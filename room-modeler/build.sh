@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-source_dir=$(cd "$(dirname "$0")" && pwd)
+source_dir=$(cd "$(dirname "$0")" && pwd -P)
 workspace=$(dirname "$source_dir")
 destination="$workspace/outputs/照片建模.app"
 
